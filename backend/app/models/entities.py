@@ -96,3 +96,50 @@ class AuditEvent(Base):
     actor: Mapped[str] = mapped_column(String(100), nullable=False, default="SYSTEM")
     details: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+class PaperOrder(Base):
+    __tablename__ = "paper_orders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    idempotency_key: Mapped[str] = mapped_column(String(160), nullable=False, unique=True)
+    instrument_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    trading_symbol: Mapped[str] = mapped_column(String(100), nullable=False)
+    direction: Mapped[str] = mapped_column(String(12), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    order_type: Mapped[str] = mapped_column(String(20), nullable=False, default="MARKET")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="FILLED")
+    requested_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    average_fill_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaperPosition(Base):
+    __tablename__ = "paper_positions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
+    instrument_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    trading_symbol: Mapped[str] = mapped_column(String(100), nullable=False)
+    direction: Mapped[str] = mapped_column(String(12), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    entry_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    current_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    stop_loss: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    target: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="OPEN", index=True)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PaperTrade(Base):
+    __tablename__ = "paper_trades"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    position_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
+    instrument_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    trading_symbol: Mapped[str] = mapped_column(String(100), nullable=False)
+    direction: Mapped[str] = mapped_column(String(12), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    entry_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    exit_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    gross_pnl: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    exit_reason: Mapped[str] = mapped_column(String(24), nullable=False)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
