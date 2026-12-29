@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ArrowDownRight, ArrowUpRight, Bot, CircleAlert, RefreshCw, ShieldCheck, Wifi } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bot, CircleAlert, RefreshCw, ShieldCheck, Wifi, LogIn } from "lucide-react";
 
 type Health = { status: string; service: string; trading_mode: string; live_trading_enabled: boolean };
 type Readiness = { ready: boolean; mode: string; live_trading_enabled: boolean; checks: Record<string, string>; message: string };
@@ -45,7 +45,7 @@ export default function Home() {
   }, [refresh]);
 
   const checks = readiness?.checks ?? {
-    database: "not_checked", redis: "not_checked", shoonya: "not_configured", market_feed: "not_connected",
+    database: "not_checked", redis: "not_checked", trading_safety: "not_checked", shoonya: "not_configured", market_feed: "not_connected",
   };
 
   return (
@@ -56,8 +56,17 @@ export default function Home() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Gainers &amp; Losers</h1>
           <p className="muted mt-2 text-sm">NSE F&amp;O strategy control center · Asia/Kolkata</p>
         </div>
-        <div className="flex items-center gap-3">
+<div className="flex items-center gap-3">
           <span className="mode-pill"><ShieldCheck size={14}/> PAPER ONLY · LIVE DISABLED</span>
+          {checks.shoonya !== "SESSION_ACTIVE" && (
+            <button
+              className="action-button inline-flex items-center gap-2"
+              onClick={() => window.location.assign(apiBase + "/api/broker/shoonya/oauth/login")}
+              aria-label="Connect Shoonya account"
+            >
+              <LogIn size={16}/> Connect Shoonya
+            </button>
+          )}
           <button className="icon-button" onClick={() => void refresh()} aria-label="Refresh status" disabled={loading}>
             <RefreshCw size={16} className={loading ? "animate-spin" : ""}/>
           </button>
