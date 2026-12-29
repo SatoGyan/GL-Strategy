@@ -24,16 +24,25 @@ async def collect_readiness(
     redis_client: Any,
     shoonya_api: Any,
     feed_manager: Any,
+    trading_mode: str,
+    live_trading_enabled: bool,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     current = _utc(now or datetime.now(timezone.utc))
     checks = {
+        "trading_safety": "SAFE",
         "database": "NOT_CHECKED",
         "redis": "NOT_CHECKED",
         "universe": "NOT_CHECKED",
         "shoonya": "NOT_CONNECTED",
         "market_feed": "NOT_READY",
     }
+    normalized_mode = str(trading_mode).strip().upper()
+    if normalized_mode != "PAPER":
+        checks["trading_safety"] = "UNSAFE_MODE"
+    elif live_trading_enabled:
+        checks["trading_safety"] = "LIVE_TRADING_ENABLED"
+
     active_instruments = 0
     broker_session = None
     feed_state: dict[str, Any] = {
@@ -101,6 +110,7 @@ async def collect_readiness(
             feed_state = {**feed_state, "last_error": type(exc).__name__}
 
     required = {
+        "trading_safety": "SAFE",
         "database": "PASS",
         "redis": "PASS",
         "universe": "ACTIVE",
@@ -116,8 +126,8 @@ async def collect_readiness(
 
     return {
         "ready": ready,
-        "mode": "PAPER",
-        "live_trading_enabled": False,
+        "mode": normalized_mode,
+        "live_trading_enabled": bool(live_trading_enabled),
         "checks": checks,
         "active_nse_instruments": active_instruments,
         "market_feed": feed_state,
