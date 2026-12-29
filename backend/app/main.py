@@ -1,22 +1,32 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.broker import router as broker_router
 from app.api.market import router as market_router
+from app.brokers.shoonya_sdk import build_shoonya_api
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
-    # Workers start only after migrations, recovery and distributed locking are implemented.
+async def lifespan(application: FastAPI):
+    # The SDK is initialized only when credentials exist. No login or orders are
+    # triggered at startup; the OAuth code exchange remains an explicit action.
+    try:
+        application.state.shoonya_api = build_shoonya_api()
+    except RuntimeError:
+        logger.exception("Shoonya SDK could not be initialized")
+        application.state.shoonya_api = None
     yield
 
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.3.0",
+    version="0.3.1",
     description="Shoonya F&O Gainers & Losers trading platform API",
     lifespan=lifespan,
 )
@@ -50,8 +60,8 @@ async def readiness():
         "checks": {
             "database": "not_checked",
             "redis": "not_checked",
-            "shoonya": "adapter_not_initialized",
+            "shoonya": "sdk_initialized" if getattr(app.state, "shoonya_api", None) else "not_configured",
             "market_feed": "not_connected",
         },
-        "message": "External infrastructure and broker adapters are not yet initialized.",
+        "message": "Broker login, database connectivity and streaming feed still require runtime verification.",
     }
