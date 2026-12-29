@@ -9,7 +9,7 @@ type Readiness = { ready: boolean; mode: string; live_trading_enabled: boolean; 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 function StatusPill({ value }: { value: string }) {
-  const good = ["ok", "connected", "pass", "ready"].includes(value.toLowerCase());
+  const good = ["ok", "connected", "pass", "ready", "safe", "active", "session_active", "connected_fresh"].includes(value.toLowerCase());
   return <span className={good ? "status-good" : "status-muted"}>{value.replaceAll("_", " ")}</span>;
 }
 
@@ -18,6 +18,7 @@ export default function Home() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [brokerNotice, setBrokerNotice] = useState("");
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -39,6 +40,11 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    const brokerResult = new URLSearchParams(window.location.search).get("broker");
+    if (brokerResult === "connected") setBrokerNotice("Shoonya account connected successfully.");
+    if (brokerResult === "cancelled") setBrokerNotice("Shoonya login was cancelled.");
+    if (brokerResult === "error") setBrokerNotice("Shoonya authentication failed. Please try again.");
+    if (brokerResult) window.history.replaceState({}, "", window.location.pathname);
     void refresh();
     const timer = window.setInterval(() => void refresh(), 15000);
     return () => window.clearInterval(timer);
@@ -73,6 +79,7 @@ export default function Home() {
         </div>
       </header>
 
+      {brokerNotice && <div className="mb-5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-sm text-cyan-100">{brokerNotice}</div>}
       {error && <div className="mb-5 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200"><CircleAlert size={17}/>{error}. Check NEXT_PUBLIC_API_URL and backend availability.</div>}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
