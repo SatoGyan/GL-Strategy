@@ -80,7 +80,7 @@ async def start_oauth_login(request: Request):
         httponly=True,
         secure=settings.app_env == "production",
         samesite="lax",
-        path="/api/broker/shoonya/oauth/callback",
+        path="/api/broker/shoonya/callback",
     )
     return response
 
@@ -92,7 +92,7 @@ def _oauth_frontend_redirect(result: str) -> RedirectResponse:
     )
     redirect.delete_cookie(
         OAUTH_STATE_COOKIE,
-        path="/api/broker/shoonya/oauth/callback",
+        path="/api/broker/shoonya/callback",
         secure=settings.app_env == "production",
         httponly=True,
         samesite="lax",
@@ -100,7 +100,7 @@ def _oauth_frontend_redirect(result: str) -> RedirectResponse:
     return redirect
 
 
-@router.get("/oauth/callback", include_in_schema=False)
+@router.get("/callback", include_in_schema=False)
 async def oauth_callback(
     request: Request,
     code: str | None = None,
