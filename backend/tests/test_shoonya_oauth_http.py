@@ -122,6 +122,7 @@ def test_oauth_callback_exchanges_code_and_persists_encrypted_session(monkeypatc
         )
 
     assert callback.status_code == 303
+    assert "max-age=0" in callback.headers["set-cookie"].lower()
     assert callback.headers["location"] == "https://gl-strategy.digiqly.com/?broker=connected"
     assert replay.status_code == 400
     assert "oauth-access-token" not in callback.text
