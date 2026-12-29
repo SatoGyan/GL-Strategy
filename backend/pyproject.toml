@@ -1,9 +1,10 @@
 [build-system]
 requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
+
 [project]
 name = "shoonya-algo-backend"
-version = "0.2.0"
+version = "0.3.1"
 description = "Shoonya F&O gainers and losers algo trading backend"
 requires-python = ">=3.12"
 dependencies = [
@@ -12,14 +13,19 @@ dependencies = [
  "alembic>=1.13,<2", "redis>=5,<7", "httpx>=0.27,<1",
  "python-json-logger>=2.0,<4", "cryptography>=43,<46", "orjson>=3.10,<4"
 ]
+
 [project.optional-dependencies]
+shoonya = ["NorenRestApiOAuth"]
 dev = ["pytest>=8,<9", "pytest-asyncio>=0.24,<2", "httpx>=0.27,<1", "ruff>=0.7,<1", "mypy>=1.11,<2"]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
