@@ -32,3 +32,7 @@ def test_target_closes_position_and_calculates_pnl():
 def test_invalid_risk_levels_are_rejected():
     with pytest.raises(ValueError):
         validate_paper_order(request(stop_loss=Decimal("110")), active_positions=0)
+
+def test_fill_outside_configured_risk_range_is_rejected():
+    with pytest.raises(ValueError, match="Actual fill price"):
+        open_paper_position(request(), fill_price=Decimal("150"))
