@@ -113,11 +113,11 @@ def test_oauth_callback_exchanges_code_and_persists_encrypted_session(monkeypatc
         )
         assert start.status_code == 302
         callback = client.get(
-            "/api/broker/shoonya/oauth/callback?code=one-time-code",
+            "/api/broker/shoonya/callback?code=one-time-code",
             follow_redirects=False,
         )
         replay = client.get(
-            "/api/broker/shoonya/oauth/callback?code=one-time-code",
+            "/api/broker/shoonya/callback?code=one-time-code",
             follow_redirects=False,
         )
 
@@ -144,7 +144,7 @@ def test_oauth_callback_rejects_missing_browser_binding(monkeypatch):
 
     with TestClient(app, base_url="https://testserver") as client:
         response = client.get(
-            "/api/broker/shoonya/oauth/callback?code=one-time-code",
+            "/api/broker/shoonya/callback?code=one-time-code",
             follow_redirects=False,
         )
 
