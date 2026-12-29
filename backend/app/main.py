@@ -66,4 +66,6 @@ async def readiness():
         redis_client=getattr(app.state, "redis", None),
         shoonya_api=getattr(app.state, "shoonya_api", None),
         feed_manager=getattr(app.state, "feed_manager", None),
+        trading_mode=settings.trading_mode,
+        live_trading_enabled=settings.live_trading_enabled,
     )
