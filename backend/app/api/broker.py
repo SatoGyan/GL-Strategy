@@ -53,7 +53,10 @@ async def create_session(
             secret_code=credentials["secret_code"],
             auth_code=payload.auth_code.get_secret_value(),
         )
+        if not session.account_id:
+            raise RuntimeError("Shoonya did not return actid; refusing to store an incomplete session")
         encrypted_token = encrypt_secret(session.access_token)
+        encrypted_actid = encrypt_secret(session.account_id)
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     await db.execute(update(BrokerSession).where(
@@ -63,6 +66,7 @@ async def create_session(
         broker="SHOONYA",
         account_masked=_mask_account(session.account_id or session.user_id),
         encrypted_access_token=encrypted_token,
+        encrypted_account_id=encrypted_actid,
         expires_at=session.expires_at,
         status="CONNECTED",
         is_active=True,
