@@ -85,6 +85,21 @@ async def start_oauth_login(request: Request):
     return response
 
 
+def _oauth_frontend_redirect(result: str) -> RedirectResponse:
+    redirect = RedirectResponse(
+        url=f"{settings.frontend_url.rstrip('/')}/?broker={result}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+    redirect.delete_cookie(
+        OAUTH_STATE_COOKIE,
+        path="/api/broker/shoonya/oauth/callback",
+        secure=settings.app_env == "production",
+        httponly=True,
+        samesite="lax",
+    )
+    return redirect
+
+
 @router.get("/oauth/callback", include_in_schema=False)
 async def oauth_callback(
     request: Request,
@@ -107,25 +122,14 @@ async def oauth_callback(
         raise HTTPException(status_code=400, detail="Shoonya login request is invalid or already used")
 
     if error or not code:
-        raise HTTPException(status_code=400, detail="Shoonya login was not completed")
+        return _oauth_frontend_redirect("cancelled")
 
     try:
         await create_session(AuthCodeRequest(auth_code=code), request, db)
     except HTTPException:
-        raise HTTPException(status_code=401, detail="Shoonya authentication failed") from None
+        return _oauth_frontend_redirect("error")
 
-    redirect = RedirectResponse(
-        url=f"{settings.frontend_url.rstrip('/')}/?broker=connected",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
-    redirect.delete_cookie(
-        OAUTH_STATE_COOKIE,
-        path="/api/broker/shoonya/oauth/callback",
-        secure=settings.app_env == "production",
-        httponly=True,
-        samesite="lax",
-    )
-    return redirect
+    return _oauth_frontend_redirect("connected")
 
 
 @router.post("/session", dependencies=[Depends(require_admin)])
