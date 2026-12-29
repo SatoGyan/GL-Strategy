@@ -51,6 +51,8 @@ def open_paper_position(request: PaperOrderRequest, *, fill_price: Decimal, acti
     validate_paper_order(request, active_positions=active_positions)
     if fill_price <= 0:
         raise ValueError("A real, positive market quote is required for a PAPER fill")
+    if not (request.stop_loss < fill_price < request.target):
+        raise ValueError("Actual fill price must remain between stop loss and target")
     return PaperPosition(request.idempotency_key, request.instrument_id, request.symbol,
                          request.direction, fill_price, fill_price, request.stop_loss,
                          request.target, request.quantity)
