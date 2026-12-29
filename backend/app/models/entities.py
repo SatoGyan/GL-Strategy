@@ -27,6 +27,7 @@ class BrokerSession(TimestampMixin, Base):
     broker: Mapped[str] = mapped_column(String(30), default="SHOONYA", index=True)
     account_masked: Mapped[str | None] = mapped_column(String(80))
     encrypted_access_token: Mapped[str] = mapped_column(Text, nullable=False)
+    encrypted_account_id: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="CONNECTED")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
