@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ArrowDownRight, ArrowUpRight, Bot, CircleAlert, RefreshCw, ShieldCheck, Wifi } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bot, CircleAlert, RefreshCw, ShieldCheck, Wifi, LogIn } from "lucide-react";
 
 type Health = { status: string; service: string; trading_mode: string; live_trading_enabled: boolean };
 type Readiness = { ready: boolean; mode: string; live_trading_enabled: boolean; checks: Record<string, string>; message: string };
@@ -9,7 +9,7 @@ type Readiness = { ready: boolean; mode: string; live_trading_enabled: boolean; 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 function StatusPill({ value }: { value: string }) {
-  const good = ["ok", "connected", "pass", "ready"].includes(value.toLowerCase());
+  const good = ["ok", "connected", "pass", "ready", "safe", "active", "session_active", "connected_fresh"].includes(value.toLowerCase());
   return <span className={good ? "status-good" : "status-muted"}>{value.replaceAll("_", " ")}</span>;
 }
 
@@ -18,6 +18,7 @@ export default function Home() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [brokerNotice, setBrokerNotice] = useState("");
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -39,13 +40,18 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    const brokerResult = new URLSearchParams(window.location.search).get("broker");
+    if (brokerResult === "connected") setBrokerNotice("Shoonya account connected successfully.");
+    if (brokerResult === "cancelled") setBrokerNotice("Shoonya login was cancelled.");
+    if (brokerResult === "error") setBrokerNotice("Shoonya authentication failed. Please try again.");
+    if (brokerResult) window.history.replaceState({}, "", window.location.pathname);
     void refresh();
     const timer = window.setInterval(() => void refresh(), 15000);
     return () => window.clearInterval(timer);
   }, [refresh]);
 
   const checks = readiness?.checks ?? {
-    database: "not_checked", redis: "not_checked", shoonya: "not_configured", market_feed: "not_connected",
+    database: "not_checked", redis: "not_checked", trading_safety: "not_checked", shoonya: "not_configured", market_feed: "not_connected",
   };
 
   return (
@@ -56,14 +62,24 @@ export default function Home() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Gainers &amp; Losers</h1>
           <p className="muted mt-2 text-sm">NSE F&amp;O strategy control center · Asia/Kolkata</p>
         </div>
-        <div className="flex items-center gap-3">
+<div className="flex items-center gap-3">
           <span className="mode-pill"><ShieldCheck size={14}/> PAPER ONLY · LIVE DISABLED</span>
+          {checks.shoonya !== "SESSION_ACTIVE" && (
+            <button
+              className="action-button inline-flex items-center gap-2"
+              onClick={() => window.location.assign(apiBase + "/api/broker/shoonya/oauth/login")}
+              aria-label="Connect Shoonya account"
+            >
+              <LogIn size={16}/> Connect Shoonya
+            </button>
+          )}
           <button className="icon-button" onClick={() => void refresh()} aria-label="Refresh status" disabled={loading}>
             <RefreshCw size={16} className={loading ? "animate-spin" : ""}/>
           </button>
         </div>
       </header>
 
+      {brokerNotice && <div className="mb-5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-sm text-cyan-100">{brokerNotice}</div>}
       {error && <div className="mb-5 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200"><CircleAlert size={17}/>{error}. Check NEXT_PUBLIC_API_URL and backend availability.</div>}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

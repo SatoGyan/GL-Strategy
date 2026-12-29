@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import hashlib
 import hmac
+import secrets
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +19,10 @@ from app.db.session import get_db_session
 from app.models.entities import AuditEvent, BrokerSession
 
 router = APIRouter(prefix="/api/broker/shoonya", tags=["broker"])
+
+SHOONYA_OAUTH_AUTHORIZE_URL = "https://api.shoonya.com/OAuthlogin/authorize/oauth"
+OAUTH_STATE_COOKIE = "shoonya_oauth_state"
+OAUTH_STATE_TTL_SECONDS = 300
 
 
 class AuthCodeRequest(BaseModel):
@@ -32,6 +39,97 @@ def _mask_account(account_id: str | None) -> str | None:
     if not account_id:
         return None
     return ("*" * max(0, len(account_id) - 4)) + account_id[-4:]
+
+
+
+
+@router.get("/oauth/login", include_in_schema=False)
+async def start_oauth_login(request: Request):
+    """Start individual-account OAuth without exposing credentials to the browser.
+
+    Shoonya's individual manual flow documents a code callback but does not
+    document the vendor-only state query parameter. Bind the browser flow
+    locally with a short-lived, HttpOnly cookie and a one-time Redis key.
+    """
+    api: Any = getattr(request.app.state, "shoonya_api", None)
+    redis_client: Any = getattr(request.app.state, "redis", None)
+    if api is None or redis_client is None:
+        raise HTTPException(status_code=503, detail="Shoonya login is not available")
+
+    try:
+        credentials = configured_credentials()
+        state = secrets.token_urlsafe(32)
+        state_key = "shoonya:oauth:state:" + hashlib.sha256(state.encode()).hexdigest()
+        stored = await redis_client.set(state_key, "1", ex=OAUTH_STATE_TTL_SECONDS, nx=True)
+        if not stored:
+            raise RuntimeError("Unable to initialize OAuth login")
+        login_url = api.getOAuthURL(
+            SHOONYA_OAUTH_AUTHORIZE_URL,
+            credentials["client_id"],
+        )
+        if not isinstance(login_url, str) or not login_url.startswith("https://api.shoonya.com/"):
+            raise RuntimeError("Shoonya returned an invalid login URL")
+    except Exception:  # noqa: BLE001 - do not expose SDK, Redis or credential details
+        raise HTTPException(status_code=503, detail="Unable to start Shoonya login") from None
+
+    response = RedirectResponse(login_url, status_code=status.HTTP_302_FOUND)
+    response.set_cookie(
+        OAUTH_STATE_COOKIE,
+        state,
+        max_age=OAUTH_STATE_TTL_SECONDS,
+        httponly=True,
+        secure=settings.app_env == "production",
+        samesite="lax",
+        path="/api/broker/shoonya/callback",
+    )
+    return response
+
+
+def _oauth_frontend_redirect(result: str) -> RedirectResponse:
+    redirect = RedirectResponse(
+        url=f"{settings.frontend_url.rstrip('/')}/?broker={result}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+    redirect.delete_cookie(
+        OAUTH_STATE_COOKIE,
+        path="/api/broker/shoonya/callback",
+        secure=settings.app_env == "production",
+        httponly=True,
+        samesite="lax",
+    )
+    return redirect
+
+
+@router.get("/callback", include_in_schema=False)
+async def oauth_callback(
+    request: Request,
+    code: str | None = None,
+    error: str | None = None,
+    db: AsyncSession = Depends(get_db_session),
+):
+    """Validate the initiating browser, exchange the one-time code and persist it."""
+    state = request.cookies.get(OAUTH_STATE_COOKIE)
+    redis_client: Any = getattr(request.app.state, "redis", None)
+    if not state or redis_client is None:
+        raise HTTPException(status_code=400, detail="Shoonya login request is missing or expired")
+
+    state_key = "shoonya:oauth:state:" + hashlib.sha256(state.encode()).hexdigest()
+    try:
+        valid_state = await redis_client.getdel(state_key)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Shoonya login validation unavailable") from None
+    if valid_state != "1":
+        raise HTTPException(status_code=400, detail="Shoonya login request is invalid or already used")
+
+    if error or not code:
+        return _oauth_frontend_redirect("cancelled")
+
+    try:
+        await create_session(AuthCodeRequest(auth_code=code), request, db)
+    except HTTPException:
+        return _oauth_frontend_redirect("error")
+
+    return _oauth_frontend_redirect("connected")
 
 
 @router.post("/session", dependencies=[Depends(require_admin)])
