@@ -114,10 +114,18 @@ async def oauth_callback(
     except HTTPException:
         raise HTTPException(status_code=401, detail="Shoonya authentication failed") from None
 
-    return RedirectResponse(
+    redirect = RedirectResponse(
         url=f"{settings.frontend_url.rstrip('/')}/?broker=connected",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+    redirect.delete_cookie(
+        OAUTH_STATE_COOKIE,
+        path="/api/broker/shoonya/oauth/callback",
+        secure=settings.app_env == "production",
+        httponly=True,
+        samesite="lax",
+    )
+    return redirect
 
 
 @router.post("/session", dependencies=[Depends(require_admin)])
